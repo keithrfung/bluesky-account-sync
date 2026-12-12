@@ -9,6 +9,9 @@ jobs:
   sync:
     name: Sync Follows to Blocks
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write # needed by the keepalive step below
 
     steps:
       - name: Checkout repository
@@ -33,3 +36,14 @@ jobs:
           ACCOUNT_B_APP_PASSWORD: ${{ secrets.ACCOUNT_B_APP_PASSWORD }}
           DRY_RUN: ${{ vars.DRY_RUN }}
         run: uv run follow-to-block
+
+      # GitHub disables scheduled workflows in public repos after 60 days without
+      # commits. Re-enabling the workflow resets that timer, so the sync keeps
+      # running without needing dummy commits. `always()` so a transient Bluesky
+      # failure doesn't let the schedule lapse.
+      - name: Keep scheduled workflow alive
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow enable "${{ github.workflow }}"
